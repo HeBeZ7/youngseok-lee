@@ -4,7 +4,7 @@
  * browser resolves an incoming #work / #about / #contact link.
  *
  * Also wires the "Read my story" disclosure and the photo viewer (lightbox).
- * Styles for everything rendered here: css/style.css + css/content.css.
+ * Styles for everything rendered here: css/style.css.
  */
 (function () {
   'use strict';
@@ -129,45 +129,20 @@
 
   /* ---------- projects ---------- */
 
-  function project(p, i) {
-    var num = String(i + 1).padStart(2, '0');
-    var title = p.logo
-      ? '<img class="project__logo" src="' + esc(p.logo.src) + '" width="' + p.logo.width + '" height="' + p.logo.height +
-        '" alt="' + esc(p.name) + '" onerror="this.replaceWith(document.createTextNode(\'' + esc(p.name) + '\'))">'
-      : esc(p.name);
-
-    var head = '<header class="project__head">' +
-      '<p class="project__index"><span>' + num + '</span>' + (has(p.period) ? '<span>' + txt(p.period) + '</span>' : '') + '</p>' +
-      '<h3 class="project__title" id="p-' + esc(p.id) + '">' + title + '</h3>' +
-      (has(p.lede) ? '<p class="project__lede">' + txt(p.lede) + '</p>' : '') +
-      (has(p.role) ? '<p class="project__role"><span class="project__role-label">Role</span><span>' + esc(p.role) + '</span></p>' : '') +
-      '</header>';
-
-    var attrs = ' id="work-' + esc(p.id) + '" aria-labelledby="p-' + esc(p.id) + '"';
-
-    if (p.featured) {
-      return '<article class="project project--featured"' + attrs + '>' +
-        head + media(p) +
-        '<div class="project__grid">' +
-        '<aside class="project__aside" aria-label="Where ' + esc(p.name) + ' stands">' +
-        '<h4 class="aside-title">Where it stands</h4>' + status(p) + projectLinks(p) + '</aside>' +
-        '<div class="project__main">' + story(p) + '</div>' +
-        '</div></article>';
-    }
-
-    if (p.compact || !(p.media && p.media.length)) {
-      // text only: no image frame at all
-      return '<article class="project project--compact"' + attrs + '>' + head +
-        '<div class="project__text">' + status(p) + story(p) + projectLinks(p) + '</div>' +
-        '</article>';
-    }
-
-    // title first in the source, so on phones it sits above its image
-    return '<article class="project project--split' + (i % 2 === 0 ? ' project--flip' : '') + '"' + attrs + '>' +
-      head +
-      '<div class="project__visual">' + media(p) + '</div>' +
-      '<div class="project__text">' + status(p) + story(p) + projectLinks(p) + '</div>' +
-      '</article>';
+  function project(p) {
+    const id = esc(p.id);
+    const title = esc(p.name);
+    const visual = p.media ? media(p) :
+      '<div class="wordmark" aria-hidden="true"><span>HeBeZ</span></div>';
+    const meta = [p.role, p.period].filter(has).map(txt).join(' · ');
+    const detail = '<details><summary>Project notes<span aria-hidden="true"></span></summary>' +
+      (p.featured ? status(p) : '') + story(p) + '</details>';
+    return '<article id="work-' + id + '" aria-labelledby="p-' + id + '" class="project">' +
+      '<div class="project__head"><p class="meta">' + meta + '</p>' +
+      '<h3 id="p-' + id + '">' + title + '</h3>' +
+      '<p class="lede">' + txt(p.lede) + '</p>' +
+      (p.featured ? '' : status(p)) + projectLinks(p) + '</div>' +
+      '<div class="visual">' + visual + '</div>' + detail + '</article>';
   }
 
   /* ---------- about ---------- */
@@ -189,7 +164,7 @@
     }).join('');
 
     return '<section class="section section--about" id="about" aria-labelledby="h-about"><div class="wrap about">' +
-      '<h2 class="section-title" id="h-about">About</h2>' +
+      '<h2 class="section-title" id="h-about">About <em>me</em></h2>' +
       '<div class="about__body">' + body + '</div>' +
       (team ? '<div class="team"><h3 class="aside-title">Team</h3><ul class="team__list">' + team + '</ul></div>' : '') +
       '</div></section>';
@@ -245,7 +220,7 @@
     }).join('') + '</ol>' : '';
 
     return '<section class="section section--recognition" id="recognition" aria-labelledby="h-record"><div class="wrap">' +
-      '<h2 class="section-title section-title--sub" id="h-record">' + esc(r.title || 'Education & Recognition') + '</h2>' +
+      '<h2 class="section-title section-title--sub" id="h-record">' + esc(r.title || 'Education & Recognition').replace('Recognition','<em>Recognition</em>') + '</h2>' +
       '<div class="recog' + (photo ? '' : ' recog--text') + '">' +
       (photo ? '<div class="recog__aside">' + photo + '</div>' : '') + list + '</div>' +
       '</div></section>';
@@ -268,8 +243,8 @@
   }
 
   var html = '<section class="section section--work" id="work" aria-labelledby="h-work"><div class="wrap">' +
-    '<h2 class="section-title" id="h-work">Selected Work</h2>' +
-    SITE.projects.map(project).join('') +
+    '<h2 class="section-title" id="h-work">Selected <em>work</em></h2>' +
+    '<div class="projects">' + SITE.projects.map(project).join('') + '</div>' +
     '</div></section>' + about() + recognition() + contact();
 
   main.innerHTML = html;
@@ -387,139 +362,6 @@
     });
   })();
 
-  /* ---------- calm one-time reveal as blocks first enter the viewport ---------- */
-
-  (function reveal() {
-    // Hidden state only once JS has confirmed IntersectionObserver and motion
-    // is welcome; otherwise everything simply stays visible.
-    if (typeof window.IntersectionObserver !== 'function') return;
-    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    var SEL = [
-      '.section-title', '.project__head', '.media', '.project__aside > .aside-title', '.status',
-      '.story__item', '.project__links', '.about__lead', '.story-toggle', '.team',
-      '.recog__item', '.contact__line', '.contact__email', '.contact-links', '.contact__place'
-    ].join(',');
-    var els = Array.prototype.slice.call(main.querySelectorAll(SEL));
-    if (!els.length) return;
-
-    // Where the visitor lands: the current scroll, or the #target that
-    // js/intro.js scrolls to (respecting scroll-padding-top, clamped to the end).
-    var doc = document.documentElement;
-    var y = window.pageYOffset || 0;
-    var vh = window.innerHeight || doc.clientHeight;
-    var landY = y;
-    if (location.hash.length > 1) {
-      var target = null;
-      try { target = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch (e) {}
-      if (target) {
-        var pad = parseFloat(getComputedStyle(doc).scrollPaddingTop) || 0;
-        landY = Math.max(0, Math.min(target.getBoundingClientRect().top + y - pad, doc.scrollHeight - vh));
-      }
-    }
-
-    // Blocks in the landing view are never hidden.
-    var pending = els.filter(function (el) {
-      var r = el.getBoundingClientRect();
-      var top = r.top + y;
-      return !(top < landY + vh && top + r.height > landY);
-    });
-    if (!pending.length) return;
-
-    // Until the page has loaded (scroll restoration, font swap, the deep-link
-    // jump), anything reported in view appears at once instead of fading.
-    var instantUntil = Infinity;
-    function settle() { instantUntil = performance.now() + 300; }
-    if (document.readyState === 'complete') settle();
-    else window.addEventListener('load', settle);
-    setTimeout(function () { if (instantUntil === Infinity) instantUntil = 0; }, 2500);
-
-    function done(el) {
-      el.classList.remove('rv', 'rv-in');
-      el.style.transitionDelay = '';
-    }
-
-    // Pending blocks are pre-promoted (will-change in css/content.css), so starting a
-    // reveal is a compositor-only change: no new layer or raster on the frames where
-    // a block appears. Finished blocks keep their layer until the page has been still
-    // for a moment, then all are merged back in one go, so the re-layering and
-    // re-raster never land in the middle of a scroll.
-    var finished = [];
-    var flushTimer = 0;
-    var idleCb = window.requestIdleCallback || function (fn) { return setTimeout(fn, 1); };
-    function flush() { flushTimer = 0; finished.splice(0).forEach(done); }
-    function scheduleFlush() {
-      clearTimeout(flushTimer);
-      flushTimer = setTimeout(function () { idleCb(flush, { timeout: 1000 }); }, 900);
-    }
-    window.addEventListener('scroll', function () { if (finished.length) scheduleFlush(); }, { passive: true });
-
-    var io = new IntersectionObserver(function (entries) {
-      var instant = performance.now() < instantUntil;
-      var shown = entries.filter(function (e) { return e.isIntersecting; }).map(function (e) { return e.target; });
-      shown.sort(function (a, b) { return a.compareDocumentPosition(b) & 4 ? -1 : 1; });
-      shown.forEach(function (el, i) {
-        io.unobserve(el);
-        if (instant) { done(el); return; }
-        // small stagger within what arrives together
-        var delay = Math.min(i, 5) * 70;
-        if (delay) el.style.transitionDelay = delay + 'ms';
-        el.classList.add('rv-in');
-        // drop the reveal styles afterwards (batched, once scrolling has stopped);
-        // nothing keeps moving behind text in the meantime
-        setTimeout(function () { finished.push(el); scheduleFlush(); }, 760 + delay + 80);
-      });
-    }, { rootMargin: '0px 0px -6% 0px', threshold: 0.01 });
-
-    pending.forEach(function (el) {
-      el.classList.add('rv');
-      io.observe(el);
-    });
-  })();
-
-  /* ---------- warm-up: decode the body images while the page is idle ---------- */
-
-  // Otherwise each image is fetched (they are lazy) and decoded the first time it is
-  // drawn, i.e. in the middle of the first scroll into Selected Work (decodes of
-  // 50–120 ms on the frames where it appears). Do it once, one image after another,
-  // after the opening has settled and the page is idle.
-  (function warmUp() {
-    var root = document.documentElement;
-    var idle = window.requestIdleCallback || function (fn) { return setTimeout(fn, 1); };
-    var started = false;
-
-    function warmImages() {
-      var chain = Promise.resolve();
-      Array.prototype.forEach.call(main.querySelectorAll('img'), function (img) {
-        chain = chain.then(function () {
-          return new Promise(function (resolve) {
-            var finished = false;
-            function next() { if (!finished) { finished = true; setTimeout(resolve, 60); } }
-            function decode() { (img.decode ? img.decode() : Promise.resolve()).then(next, next); }
-            setTimeout(next, 8000); // never hold up the chain
-            if (img.loading === 'lazy') img.loading = 'eager';
-            if (img.complete && img.naturalWidth) decode();
-            else { img.addEventListener('load', decode, { once: true }); img.addEventListener('error', next, { once: true }); }
-          });
-        });
-      });
-    }
-
-    function start() {
-      if (started) return;
-      started = true;
-      warmImages();
-    }
-
-    // after load, once the opening has settled (js/intro.js adds html.settled)
-    function whenSettled() {
-      if (!root.classList.contains('settled')) { setTimeout(whenSettled, 250); return; }
-      setTimeout(function () { idle(start, { timeout: 1500 }); }, 400);
-    }
-    if (document.readyState === 'complete') whenSettled();
-    else window.addEventListener('load', whenSettled);
-  })();
-
   /* ---------- highlight the menu item for the section in view ---------- */
 
   var navLinks = Array.prototype.slice.call(document.querySelectorAll('.nav a[href^="#"]'));
@@ -530,7 +372,7 @@
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) { visible[e.target.id] = e.isIntersecting; });
       var current = ['contact', 'recognition', 'about', 'work'].filter(function (id) { return visible[id]; })[0];
-      if (current === 'recognition') current = 'about';
+
       navLinks.forEach(function (a) {
         if (a === byId[current]) a.setAttribute('aria-current', 'true');
         else a.removeAttribute('aria-current');

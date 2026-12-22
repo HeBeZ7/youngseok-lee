@@ -317,20 +317,49 @@
     '}'
   ].join('\n');
 
-  var BG_FS = HEAD + COMMON + [
-    'in vec3 vRay;',
-    'out vec4 o;',
-    'uniform highp samplerCube uBg;',
-    'uniform float uGain;',
-    'uniform vec2 uRes;',
-    'void main() {',
-    '  vec4 t = texture(uBg, normalize(vRay));',
-    '  float v = (0.3 + 1.3 * t.r + 4.6 * t.g) / 255.0 * uGain;',
-    '  vec3 col = v * vec3(0.94, 0.97, 1.04);',
-    '  col *= smoothstep(0.0, 0.25, gl_FragCoord.y / uRes.y);',
-    '  o = vec4(max(col + dither(gl_FragCoord.xy), 0.0), 1.0);',
-    '}'
-  ].join('\n');
+  // Broad bands of light follow different orbits behind the lunar surface.
+  var BG_FS = HEAD + COMMON + `
+    in vec3 vRay;
+    out vec4 o;
+    uniform highp samplerCube uBg;
+    uniform float uGain, uClock, uStack;
+    uniform vec2 uRes, uDrift;
+    float bloom(float d,float w){return exp2(-abs(d)/w);}
+    void main(){
+      vec2 uv = gl_FragCoord.xy/uRes;
+      float tm = uClock*.105;
+      vec2 p = uv + uDrift * .009;
+      float x = p.x;
+      vec3 map = texture(uBg,normalize(vRay)).rgb;
+      float haze = vnoise(vec3(p*vec2(4.,3.),tm*.23),39u);
+      float dust = vnoise(vec3(12.*p+vec2(haze*.8),tm*.14),93u);
+      float y = p.y - uStack * .21;
+      vec2 a = vec2(x-mix(.74,.5,uStack),y-.48);
+      float r = length(a*vec2(uRes.x/uRes.y,1.));
+      vec3 col = vec3(.023,.029,.068)+vec3(.055,.084,.175)*bloom(r,.38);
+      col += vec3(.14,.18,.41)*bloom(r,.19);
+      float mask = mix(smoothstep(.04,.82,x),.86,uStack);
+      float arc = .12 + .69*x*x + .083*sin(6.1*x+.34*sin(tm)) + .019*sin(tm+x*7.);
+      float d = y-arc-.019*haze;
+      float w = .08+.07*x;
+      float density = .88+.18*haze+.09*dust+.24*map.x;
+      vec3 iris = mix(vec3(.13,.18,.6),vec3(.42,.24,.58),smoothstep(.54,1.,x));
+      col += iris*mask*density*bloom(d,w)*.75;
+      col += mask*vec3(.29,.34,.56)*bloom(d,.036)*.56;
+      for(int i=0;i<4;i++){
+        float j = float(i);
+        float band = d + (.025+j*.044)*sin(4.7*x+.31*tm+.18*j+1.3) + .024*j;
+        col += mask*vec3(.10,.16,.31)*bloom(band,.007+.003*j)*(.72-.12*j);
+      }
+      float veil = y-.19-.48*x*x+.128*sin(x*4.6-.28*tm);
+      col += vec3(.13,.06,.24)*bloom(veil,.085)*density;
+      col += vec3(.045,.091,.18)*bloom(y-.78+.18*sin(x*4.+tm*.18),.19)*(.6+.3*haze);
+      col += vec3(.34,.18,.08)*exp(-length(a+vec2(.09,-.10))*10.);
+      col += .035*vec3(.68,.82,1.)*(map.r+3.*map.g);
+      col = mix(vec3(.024,.027,.052),col,smoothstep(.0,.26,uv.y));
+      o = vec4(max(col*uGain+dither(gl_FragCoord.xy),0.),1.);
+    }
+  `;
 
   // 64³ periodic value noise (period 8 cells) with its gradient, RGBA8
   var NOISE3_FS = HEAD + COMMON + [
@@ -607,9 +636,10 @@
     // gentle falloff toward the limb, on the lit side too
     '  diff *= mix(0.62, 1.0, smoothstep(0.0, 0.6, mu));',
     '  vec3 sun = vec3(1.0, 0.975, 0.93) * uExposure;',
-    '  vec3 amb = vec3(0.030, 0.040, 0.064) * (0.8 + 0.2 * N.y);',
+    '  vec3 amb = vec3(0.064, 0.082, 0.154) * (0.8 + 0.2 * N.y);',
     '  vec3 cool = vec3(0.040, 0.056, 0.095) * smoothstep(-0.55, -0.05, nl0) * (1.0 - smoothstep(-0.05, 0.55, nl0));',
     '  vec3 col = alb * (sun * diff * shade + amb + cool);',
+    '  col += pow(clamp(1.0-mu,0.0,1.0), 3.2) * mix(vec3(.19,.28,.66),vec3(.92,.64,.36),diff);',
     '  col = toSRGB(tonemap(col)) + dither(gl_FragCoord.xy);',
     '  o = vec4(col * cov, cov);',
     '}'
@@ -1388,7 +1418,7 @@
           };
         });
         spritesP = Promise.all(figs.map(loadSprite));
-        spritesP.catch(function () { /* a missing sprite only hides that figure */ });
+        return spritesP;
       });
     }
 
@@ -1503,22 +1533,13 @@
       var aspect = w / h;
       var vfov = aspect >= 1 ? 30 : Math.max(30, Math.min(52, 2 * Math.atan(Math.tan(10 * DEG) / aspect) / DEG));
       var tanH = Math.tan(vfov * DEG / 2), fpx = (h / 2) / tanH;
-      var narrow = w < 640, short = h < 520;
-      var padT = short ? 112 : Math.max(narrow ? 64 : 72, h * 0.075);
-      var padB = short ? 58 : Math.max(narrow ? 76 : 84, h * 0.085);
-      var band = h - padT - padB;
+      var stacked = w < 820;
       var cw = content.x1 - content.x0, ch = content.y1 - content.y0;
-      var wf = aspect < 1 ? 0.84 : 0.88;
-      var R = Math.min(0.16 * h, wf * w / cw, band / (ch * 1.02));
+      var R = stacked ? Math.min(.65*w/cw, .392*h/ch) : Math.min(.399*w/cw, .64*h/ch);
       var D = Math.sqrt(1 + (fpx / R) * (fpx / R));
-      var ccx = (content.x0 + content.x1) / 2;
-      var bias = aspect < 1 ? 1 : lerp(1, 0.35, smooth(0.9, 1.5, aspect));
-      var mx = -ccx * R * bias;
-      var lim = w * (1 - wf) / 2;
-      mx = clamp(mx, -w / 2 + lim - content.x0 * R, w / 2 - lim - content.x1 * R);
-      var slack = band - ch * R;
-      var mid = padT + band / 2 - Math.min(Math.max(slack, 0) * 0.18, h * 0.035);
-      var my = (mid - h / 2) + ((content.y0 + content.y1) / 2) * R;
+      var mx = (stacked ? 0 : .238*w) - (content.x0 + content.x1)*R*.5;
+      var mid = (stacked ? .30 : .50)*h;
+      var my = mid - h/2 + (content.y0 + content.y1)*R*.5;
       return {
         vfov: vfov, fpx: fpx, R: R, D: D, az: 0, el: 2.5,
         pitch: Math.atan(my / fpx) / DEG, yaw: -Math.atan(mx / fpx) / DEG
@@ -1755,6 +1776,9 @@
         gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_CUBE_MAP, bgTex);
         gl.activeTexture(gl.TEXTURE0);
         gl.uniform1i(U.uBg, 5);
+        gl.uniform1f(U.uClock, reduced ? 0 : t);
+        gl.uniform1f(U.uStack, size.w < 820 ? 1 : 0);
+        gl.uniform2f(U.uDrift, ptr.sx, ptr.sy);
         gl.uniform1f(U.uGain, gain);
         gl.uniform2f(U.uRes, w, h);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -1873,7 +1897,7 @@
         gl.uniform2f(U.uMoundR, MOUND_R[0], MOUND_R[1]);
         figs.forEach(function (fg) {
           if (!fg.tex) return;
-          gl.uniform1f(U.uFade, smooth(0, 450, ts - fg.shownAt));
+          gl.uniform1f(U.uFade, 1);
           var A = fg.anchor, AW = fg.anchorW;
           var tc = sub(cam.pos, AW); tc[1] = 0;
           var fd = norm(tc);
@@ -2209,6 +2233,8 @@
         render(performance.now());
         slow('first render', tr);
         isReady = true;
+        while (uploadQ.length) drainUpload();
+        render(performance.now());
         if (!opts.manualReveal) canvas.style.opacity = '1';
         requestAnimationFrame(function () {
           if (failed || destroyed) return reject(new Error('SpaceScene: stopped'));
