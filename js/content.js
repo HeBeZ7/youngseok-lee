@@ -196,7 +196,7 @@
       email: 'LeeYoungSeok@asiv.ai.kr',
       links: [
         { label: 'GitHub', url: 'https://github.com/HeBeZ7' },
-        { label: 'LinkedIn', url: 'https://www.linkedin.com/in/young-seok-lee-a3443541a/' },
+        { label: 'LinkedIn', url: 'https://www.linkedin.com/in/gradian-young-seok-lee-a3443541a/' },
         { label: 'X', url: 'https://x.com/TbYoutuber' }
       ],
       location: 'Asan, South Korea'
