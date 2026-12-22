@@ -1,6 +1,7 @@
 // Share the original lens path and surface detail with the responsive hero.
-window.MoonOpening = function ({stage, painting, reduced, onFinish}) {
+window.MoonOpening = function (options) {
   'use strict';
+  const {stage, painting, reduced, onFinish}=options;
   const root = document.documentElement;
   const sceneImg = document.getElementById('cam-scene');
   const detailImg = document.getElementById('cam-detail');
