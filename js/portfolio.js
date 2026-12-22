@@ -12,6 +12,29 @@
   tick();
   setInterval(tick, 15000);
 
+  // The original painting is on black. Recover transparency along the
+  // silhouette once so the luminous sky stays behind even the smallest leaves.
+  const painting = document.getElementById('painting');
+  function matte() {
+    if (!painting.naturalWidth || !painting.isConnected) return;
+    const cut = document.createElement('canvas');
+    cut.width=painting.naturalWidth; cut.height=painting.naturalHeight;
+    const ctx = cut.getContext('2d');
+    ctx.drawImage(painting,0,0);
+    const pixels=ctx.getImageData(0,0,cut.width,cut.height);
+    const data=pixels.data;
+    for(let i=0;i<data.length;i+=4){
+      const light=Math.max(data[i],data[i+1],data[i+2]);
+      const a=Math.min(1,Math.max(0,(light-3)/32));
+      data[i+3]=255*a*a*(3-2*a);
+    }
+    ctx.putImageData(pixels,0,0);
+    cut.id='painting';
+    painting.replaceWith(cut);
+  }
+  if(painting.complete) matte();
+  else painting.addEventListener('load',matte,{once:true});
+
   // Draw an inexpensive still sky during shader startup and on devices without hardware WebGL.
   function drawSky() {
     const w = stage.clientWidth, h = stage.clientHeight;
@@ -31,10 +54,10 @@
       for(let i=0; i<135; i++) {
         const v = i/135;
         c.lineWidth = .75+Math.pow(v,2)*165;
-        c.strokeStyle = 'rgba('+tint+','+(.006+.015*(1-v))+')';
+        c.strokeStyle = 'rgba('+tint+','+(.003+.0065*(1-v))+')';
         c.beginPath();
-        c.moveTo(-25, 580 + 190*j - 200*v);
-        c.bezierCurveTo(520,980-540*v+80*j,1000,380+410*v-100*j,1460,80+145*j-440*v);
+        c.moveTo(-25, 610 + 170*j - 230*v);
+        c.bezierCurveTo(520,995-570*v+85*j,1040,420+310*v-80*j,1460,85+155*j-435*v);
         c.stroke();
       }
     }
@@ -54,6 +77,7 @@
   let scene, paused=false, ready=false, inFrame=true;
   function update(){
     mast.classList.toggle('down', scrollY>45);
+    stage.parentElement.classList.toggle('leaving',scrollY>stage.clientHeight*.53);
     if(ready && !paused && inFrame) scene.setScroll(scrollY/stage.clientHeight);
   }
   function run(){
