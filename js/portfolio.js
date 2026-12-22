@@ -78,17 +78,22 @@
   function update(){
     mast.classList.toggle('down', scrollY>45);
     stage.parentElement.classList.toggle('leaving',scrollY>stage.clientHeight*.53);
-    if(ready && !paused && inFrame) scene.setScroll(scrollY/stage.clientHeight);
+    if(ready && !paused && inFrame && !opening.active) scene.setScroll(scrollY/stage.clientHeight);
   }
   function run(){
-    if(ready) scene.setVisible(inFrame && !paused);
+    if(ready) scene.setVisible(inFrame && (!paused || opening.active));
     const label=paused?'Play motion':'Pause motion';
     motion.setAttribute('aria-label',label);
     motion.title=label;
     motion.classList.toggle('paused',paused);
   }
   motion.onclick=()=>{paused=!paused;run();};
+  let opening;
+  opening = window.MoonOpening({
+    stage, painting, reduced, onFinish(){run();update();}
+  });
   const resize = () => {
+    opening.resize();
     if(!ready) drawSky();
     if(scene) scene.resize();
     update();
@@ -103,6 +108,7 @@
   }).observe(stage);
   const fallback = () => {
     ready=false;
+    opening.lost();
     stage.classList.remove('rendered');
     motion.hidden=true;
     if(scene) scene.canvas.style.opacity='0';
@@ -113,12 +119,11 @@
     try {
       scene=window.SpaceScene.create(stage,{manualReveal:true,figuresUrl:'assets/scene/figures/figures.json',onLost:fallback});
       if(!scene) return;
-      scene.settle();
+      if(!opening.active) scene.settle();
       await scene.ready;
       ready=true;
       paused=reduced.matches;
-      stage.classList.add('rendered');
-      scene.canvas.style.opacity='1';
+      opening.attach(scene);
       motion.hidden=false;
       run();update();
     } catch { fallback(); }

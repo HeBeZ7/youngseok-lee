@@ -23,11 +23,24 @@
 
   <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/inter-latin-wght.woff2">
   <link rel="preload" as="image" href="assets/scene/moon-scene.webp">
-  <link rel="stylesheet" href="css/style.css?v=orbit2">
+  <script>
+    if ((!location.hash || location.hash === '#top') &&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+        new URLSearchParams(location.search).get('intro') !== '0') {
+      document.documentElement.classList.add('opening');
+      window.openingTimeout = setTimeout(function () {
+        document.documentElement.classList.remove('opening');
+      }, 11500);
+    }
+  </script>
+  <link rel="preload" as="image" href="assets/brand/asiv-logo-stacked.webp">
+  <link rel="stylesheet" href="css/style.css?v=rise1">
   <script defer src="js/content.js?v=e5e00fac"></script>
   <script defer src="js/render.js?v=orbit1"></script>
   <script defer src="js/space.js?v=orbit1"></script>
-  <script defer src="js/portfolio.js?v=orbit2"></script>
+  <script defer src="js/scene-config.js"></script>
+  <script defer src="js/intro.js?v=rise1"></script>
+  <script defer src="js/portfolio.js?v=rise1"></script>
 </head>
 <body>
   <a class="skip" href="#work">Skip to projects</a>
@@ -47,8 +60,17 @@
   <section class="hero" id="top" aria-labelledby="title">
     <div id="stage" role="img" aria-label="A boy and a fox sit beneath a tree on a tiny moon.">
       <canvas id="mist" aria-hidden="true"></canvas>
-      <img id="painting" src="assets/scene/moon-scene.webp" width="1672" height="941" alt="" fetchpriority="high">
+      <div id="cam-scene"><img id="painting" src="assets/scene/moon-scene.webp" width="1672" height="941" alt="" fetchpriority="high"></div>
+      <img id="cam-detail" alt="" src="assets/scene/moon-detail.webp" width="1200" height="1200">
+      <div id="grain"></div>
     </div>
+    <div class="title-sequence" aria-hidden="true">
+      <div id="intro-mark">
+        <img id="intro-logo" alt="ASIV" src="assets/brand/asiv-logo-stacked.webp" width="640" height="515">
+        <span>YoungSeok Lee</span>
+      </div>
+    </div>
+    <button class="skip-opening glass" type="button">Skip intro <span aria-hidden="true">→</span></button>
     <div class="wrap hero-inner">
       <div class="copy">
         <p class="kicker"><i aria-hidden="true"></i>Founder of ASIV</p>
@@ -62,7 +84,12 @@
     </div>
     <div class="horizon wrap">
       <p><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.4" ry="9.5"/><path d="M2.5 12h19"/></svg>Asan, South Korea <time id="seoul"></time></p>
+      <div class="player">
+        <button id="replay" aria-label="Replay intro" class="glass" type="button" hidden>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v5h5M3.2 8a7 7 0 1 1 .6 6"/></svg>Replay intro
+        </button>
       <button id="motion" class="glass" aria-label="Pause motion" title="Pause motion" hidden><i></i></button>
+      </div>
     </div>
   </section>
   <main id="main"><noscript><p class="wrap">Enable JavaScript to explore my projects, or <a href="mailto:LeeYoungSeok@asiv.ai.kr">email me</a>.</p></noscript></main>

@@ -73,13 +73,13 @@ img,picture{display:block;max-width:100%;height:auto}
 .hero{isolation:isolate;position:relative;height:100vh;height:100svh;min-height:590px;overflow:hidden;display:flex;align-items:center}
 #stage,#mist,.hero:after{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #stage{z-index:-2;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse 40% 49% at 73% 51%,#5d5c9f 0%,#2a3369 33%,transparent 86%),radial-gradient(ellipse 70% 65% at 52% 40%,#172145,transparent),#060813}
-#painting{position:absolute;top:50%;left:73.8%;transform:translate(-52%,-49%);width:min(87vw,124vh);width:min(87vw,124svh);max-width:none;filter:drop-shadow(0 0 24px #b9cfff26);mask-image:linear-gradient(90deg,transparent,#000 27% 76%,transparent)}
+#painting{position:static;width:100%;max-width:none;display:block;height:auto}
 img#painting{mix-blend-mode:screen}
 .hero.leaving .horizon{visibility:hidden;opacity:0}
 .horizon{transition:opacity .28s,visibility .28s}
 #work{scroll-margin-top:-80px}
 .space{transition:opacity .85s}
-.rendered #painting,.rendered #mist{opacity:0;transition:opacity .85s}
+.rendered #cam-scene,.rendered #mist{opacity:0;transition:opacity .85s}
 .hero:after{content:"";z-index:-1;background:linear-gradient(0deg,var(--bg),transparent 14%),linear-gradient(90deg,#05061285,transparent 65%),linear-gradient(180deg,#05061160,transparent 23%)}
 .hero-inner{position:relative}
 .kicker,.meta,.status__label,dt,.aside-title,.recog__meta{font-size:11px;line-height:1.5;letter-spacing:.15em;text-transform:uppercase;font-weight:580;color:var(--silver)}
@@ -277,7 +277,7 @@ html.lb-open body { padding-right: var(--sbw, 0px); }
   .hero-inner{position:absolute;top:52%;width:94%}
   .hero{justify-content:center}
   #stage{background:radial-gradient(ellipse 60% 29% at 50% 30%,#525196,#162554 59%,transparent),#070912}
-  #painting{top:30%;left:50%;width:min(142vw,max(76svh,555px))}
+
   .hero:after{background:linear-gradient(0deg,var(--bg),transparent 25%),linear-gradient(180deg,#04061873,transparent 15%,transparent 46%,#0809165e 56%,#08091630)}
   .kicker,.actions{justify-content:center}
   .kicker{font-size:10.5px}
@@ -322,3 +322,44 @@ html.lb-open body { padding-right: var(--sbw, 0px); }
   *,*::after,*::before{transition:none!important;animation:none!important}
 }
 @media(forced-colors:active){h1 em{color:CanvasText}}
+
+/* Keep the camera and its detail tile in the source art's coordinate space. */
+#cam-scene,#cam-detail{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none}
+#cam-scene{width:1672px;height:941px;transform:translate(-50%,-50%) scale(.45)}
+#cam-detail{width:1200px;height:1200px;opacity:0}
+#grain{position:absolute;inset:0;background:url(../assets/scene/surface-grain.png);opacity:0;mix-blend-mode:soft-light}
+.title-sequence,.skip-opening{display:none}
+.opening .mast,.opening .hero-inner,.opening .horizon{opacity:0;visibility:hidden}
+.opening .hero:after{opacity:0}
+.opening .title-sequence{
+  position:absolute;inset:0;z-index:2;display:grid;place-items:center;
+  height:min(100%,100svh);pointer-events:none;
+  background:radial-gradient(ellipse at center,#1b132632,transparent 50%,#100b2090 100%),linear-gradient(180deg,#23182730,transparent 60%);
+}
+.opening #intro-mark{display:grid;justify-items:center;gap:clamp(18px,2.2vh,30px);opacity:0;text-align:center}
+#intro-logo{width:clamp(126px,12vw,204px);height:auto;filter:drop-shadow(0 2px 3px #080a204c) drop-shadow(0 10px 30px #15183350)}
+#intro-mark span{font-size:clamp(13px,1.12vw,20px);font-weight:520;letter-spacing:.31em;text-indent:.31em;text-transform:uppercase;color:#fff;text-shadow:0 1px 9px #0e0d1d8c}
+.opening .skip-opening{display:flex;align-items:center;gap:10px;position:fixed;bottom:max(22px,env(safe-area-inset-bottom));right:5vw;padding:0 18px;min-height:44px;background-color:#12132285;font-size:13px;z-index:4}
+.opening #cam-scene,.opening #cam-detail{will-change:transform}
+.opening #grain{opacity:.46}
+.opening .space{transition:opacity .42s}
+.opening #stage:not(.ready){background:#141426}
+.opening #stage:not(.ready) :is(#cam-scene,#mist,#grain,#cam-detail){visibility:hidden}
+.player{display:flex;align-items:center;gap:10px}
+#replay{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0 17px;min-height:44px;font-size:13px;font-weight:500}
+@keyframes rise{from{transform:translateY(21px);opacity:0;filter:blur(6px)}to{transform:none;opacity:1;filter:none}}
+@keyframes appear{from{opacity:0}to{opacity:1}}
+.arrival .mast,.arrival .horizon,.arrival .hero:after{animation:appear .82s ease both}
+.arrival .copy>*{animation:rise .95s cubic-bezier(.2,.7,.18,1) both}
+.arrival .copy h1{animation-delay:.09s}
+.arrival .copy .intro{animation-delay:.19s}
+.arrival .copy .actions{animation-delay:.29s}
+@media(max-width:580px){
+  #replay{font-size:12px;padding:0 13px;gap:6px}
+  .player{gap:6px}
+  #seoul{display:none}
+}
+@media(max-width:375px){
+  #replay{font-size:0;gap:0;width:44px}
+  .horizon p{font-size:11px}
+}
